@@ -93,6 +93,9 @@ async def process_history_received(message: Message, state: FSMContext) -> None:
         photo_file_ids=photos,
     )
 
+    confirm_text = await templates.get_text("admin_will_contact", templates.ADMIN_WILL_CONTACT_TEXT)
+    await message.answer(confirm_text)
+
     transfer_text = (await templates.get_text("transfer_admin", templates.TRANSFER_TO_ADMIN_TEXT)).format(name=client_name)
     await message.answer(
         transfer_text,
@@ -132,6 +135,9 @@ async def process_returning_procedures_answer(message: Message, state: FSMContex
         is_returning=True,
         hair_history=procedures_history,
     )
+
+    confirm_text = await templates.get_text("admin_will_contact", templates.ADMIN_WILL_CONTACT_TEXT)
+    await message.answer(confirm_text)
 
     transfer_text = (await templates.get_text("transfer_admin", templates.TRANSFER_TO_ADMIN_TEXT)).format(name=client_name)
     await message.answer(

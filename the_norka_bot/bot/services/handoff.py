@@ -84,11 +84,11 @@ async def send_handoff_to_admins(
 
     target_chat = settings.MANAGER_CHAT_ID
 
-    try:
+    async def _send_to(chat_id: int) -> None:
         if photos:
             if len(photos) == 1:
                 await bot.send_photo(
-                    chat_id=target_chat,
+                    chat_id=chat_id,
                     photo=photos[0],
                     caption=card_text,
                     parse_mode="HTML",
@@ -98,12 +98,28 @@ async def send_handoff_to_admins(
                     InputMediaPhoto(media=pid, caption=card_text if idx == 0 else None, parse_mode="HTML" if idx == 0 else None)
                     for idx, pid in enumerate(photos[:10])
                 ]
-                await bot.send_media_group(chat_id=target_chat, media=media_group)
+                await bot.send_media_group(chat_id=chat_id, media=media_group)
         else:
             await bot.send_message(
-                chat_id=target_chat,
+                chat_id=chat_id,
                 text=card_text,
                 parse_mode="HTML",
             )
-    except Exception as e:
-        print(f"Ошибка при отправке карточки администраторам: {e}")
+
+    sent = False
+    if target_chat is not None:
+        try:
+            await _send_to(target_chat)
+            sent = True
+        except Exception as e:
+            print(f"Не удалось отправить карточку в MANAGER_CHAT_ID={target_chat}: {e}")
+
+    if not sent:
+        # Запасной вариант: отправляем админам из ADMIN_IDS
+        for admin_id in settings.admin_ids_list:
+            try:
+                await _send_to(admin_id)
+                print(f"Карточка заявки отправлена админу {admin_id}")
+                break
+            except Exception as e2:
+                print(f"Не удалось отправить админу {admin_id}: {e2}")

@@ -24,8 +24,8 @@
    ```
 4. Заполните `.env` своими данными:
    - `BOT_TOKEN` — токен от `@BotFather`
-   - `ADMIN_IDS` — ваш Telegram ID (через запятую)
-   - `MANAGER_CHAT_ID` — ID чата или группы администраторов
+   - `ADMIN_IDS` — ID администраторов через запятую (узнать можно через @userinfobot)
+   - `MANAGER_CHAT_ID` — ID чата или группы администраторов (опционально: если не задан, карточки заявок будут отправляться по `ADMIN_IDS`)
    - `ADMIN_USERNAME` — username администратора для кнопки «Перейти» (без `@`)
 5. Положите файлы прайсов в папку `media/` (опционально):
    - `media/price_smolenskaya.pdf`
@@ -34,6 +34,32 @@
    ```bash
    docker compose up -d --build
    ```
+
+---
+
+## 🌐 Деплой на сервер (VPS)
+
+1. Поднимите VPS и установите Docker + Docker Compose (например, через [Docker's official script](https://docs.docker.com/engine/install/) или `apt install docker.io docker-compose`).
+2. Скопируйте проект на сервер (например, через `git clone` или `scp`):
+   ```bash
+   git clone https://github.com/Sidakov21/the_norka_salon_bot.git
+   cd the_norka_salon_bot
+   ```
+3. Создайте на сервере файл `the_norka_bot/.env` (он не попадёт в репозиторий, его нужно создать вручную):
+   ```bash
+   cp the_norka_bot/.env.example the_norka_bot/.env
+   ```
+   Затем заполните его реальными значениями (`BOT_TOKEN`, `ADMIN_IDS`, опционально `MANAGER_CHAT_ID`, `ADMIN_USERNAME`).
+4. Запустите бота на сервере:
+   ```bash
+   cd the_norka_bot
+   docker compose up -d --build
+   ```
+5. Проверьте логи:
+   ```bash
+   docker compose logs -f
+   ```
+6. База данных (`data/bot.db`) и медиафайлы (`media/`) хранятся в bind-ах `./data` и `./media` — они сохранятся на сервере между перезапусками контейнера.
 
 ---
 

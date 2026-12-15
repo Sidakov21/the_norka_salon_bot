@@ -67,6 +67,8 @@ https://www.instagram.com/the_norka_south?dlrf=YzhmbHM4a21haWk1
 
 Безусловно, цены отличаются в зависимости от мастерства, опыта работы со сложными случаями, прохождений мастер классов и др.🦋"""
 
+ADMIN_WILL_CONTACT_TEXT = "Спасибо! Данные успешно переданы администратору. Он скоро с вами свяжется 🌸"
+
 
 async def get_text(key: str, default: str) -> str:
     custom = await get_custom_text(key)

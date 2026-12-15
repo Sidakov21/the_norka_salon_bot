@@ -1,0 +1,17 @@
+# Sensitive & local files must not be copied into the Docker build context
+.env
+.git
+.gitignore
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+
+# Local data (mounted as volumes at runtime)
+data/
+media/
+
+# Misc
+.DS_Store
+*.md
+!README.md
