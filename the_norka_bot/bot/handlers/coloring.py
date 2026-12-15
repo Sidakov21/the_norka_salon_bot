@@ -1,0 +1,142 @@
+from aiogram import Router, F
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, Message
+
+from bot.keyboards.client_kb import (
+    get_returning_kb,
+    get_photo_done_kb,
+    get_transfer_to_admin_kb,
+)
+from bot.services.handoff import send_price_files, send_handoff_to_admins
+from bot.states.forms import ColoringFlow
+from bot.texts import templates
+
+router = Router(name="coloring")
+
+
+@router.callback_query(F.data == "service_coloring")
+async def process_coloring_start(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    bot = callback.bot
+
+    prices_notice = await templates.get_text("prices_notice", templates.PRICES_NOTICE_TEXT)
+    await callback.message.answer(prices_notice)
+
+    prices_scroll = await templates.get_text("prices_scroll", templates.PRICES_SCROLL_TEXT)
+    await callback.message.answer(prices_scroll)
+
+    await send_price_files(bot, callback.message.chat.id)
+
+    returning_q = await templates.get_text("returning_question", templates.RETURNING_QUESTION_TEXT)
+    await callback.message.answer(
+        returning_q,
+        reply_markup=get_returning_kb(),
+    )
+    await state.set_state(ColoringFlow.waiting_returning_choice)
+
+
+@router.callback_query(ColoringFlow.waiting_returning_choice, F.data == "client_returning_no")
+async def process_new_client(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    await state.update_data(is_returning=False, photos=[])
+
+    photos_prompt = await templates.get_text("new_client_photos", templates.NEW_CLIENT_PHOTOS_PROMPT)
+    await callback.message.answer(
+        photos_prompt,
+        reply_markup=get_photo_done_kb(),
+    )
+    await state.set_state(ColoringFlow.waiting_for_photos)
+
+
+@router.message(ColoringFlow.waiting_for_photos, F.photo)
+async def process_photo_received(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    photos = data.get("photos", [])
+    largest_photo = message.photo[-1].file_id
+    photos.append(largest_photo)
+    await state.update_data(photos=photos)
+
+    await message.answer(
+        f"📸 Фото получено ({len(photos)} шт.)! Вы можете отправить ещё фото или нажать кнопку ниже, чтобы продолжить.",
+        reply_markup=get_photo_done_kb(),
+    )
+
+
+@router.callback_query(ColoringFlow.waiting_for_photos, F.data == "photos_done")
+async def process_photos_done(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    history_prompt = await templates.get_text("new_client_history", templates.NEW_CLIENT_HISTORY_PROMPT)
+    await callback.message.answer(history_prompt)
+    await state.set_state(ColoringFlow.waiting_for_history)
+
+
+@router.message(ColoringFlow.waiting_for_history)
+async def process_history_received(message: Message, state: FSMContext) -> None:
+    hair_history = message.text or message.caption or "Клиент прислал сообщение без текста"
+    data = await state.get_data()
+    client_name = data.get("client_name", "Дарья")
+    photos = data.get("photos", [])
+    master_name = data.get("master_name")
+    branch = f"Окрашивание / тонирование (мастер: {master_name})" if master_name else "Окрашивание / тонирование"
+
+    user = message.from_user
+    await send_handoff_to_admins(
+        bot=message.bot,
+        user_id=user.id,
+        username=user.username,
+        full_name=user.full_name,
+        client_name=client_name,
+        branch=branch,
+        master_name=master_name,
+        is_returning=False,
+        hair_history=hair_history,
+        photo_file_ids=photos,
+    )
+
+    transfer_text = (await templates.get_text("transfer_admin", templates.TRANSFER_TO_ADMIN_TEXT)).format(name=client_name)
+    await message.answer(
+        transfer_text,
+        reply_markup=get_transfer_to_admin_kb(),
+    )
+    await state.clear()
+    await state.update_data(client_name=client_name)
+
+
+@router.callback_query(ColoringFlow.waiting_returning_choice, F.data == "client_returning_yes")
+async def process_returning_client(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    await state.update_data(is_returning=True)
+
+    proc_prompt = await templates.get_text("returning_procedures", templates.RETURNING_CLIENT_PROCEDURES_PROMPT)
+    await callback.message.answer(proc_prompt)
+    await state.set_state(ColoringFlow.waiting_for_returning_procedures)
+
+
+@router.message(ColoringFlow.waiting_for_returning_procedures)
+async def process_returning_procedures_answer(message: Message, state: FSMContext) -> None:
+    procedures_history = message.text or message.caption or "Клиент не указал процедуры"
+    data = await state.get_data()
+    client_name = data.get("client_name", "Дарья")
+    master_name = data.get("master_name")
+    branch = f"Окрашивание / тонирование (мастер: {master_name})" if master_name else "Окрашивание / тонирование"
+
+    user = message.from_user
+    await send_handoff_to_admins(
+        bot=message.bot,
+        user_id=user.id,
+        username=user.username,
+        full_name=user.full_name,
+        client_name=client_name,
+        branch=branch,
+        master_name=master_name,
+        is_returning=True,
+        hair_history=procedures_history,
+    )
+
+    transfer_text = (await templates.get_text("transfer_admin", templates.TRANSFER_TO_ADMIN_TEXT)).format(name=client_name)
+    await message.answer(
+        transfer_text,
+        reply_markup=get_transfer_to_admin_kb(),
+    )
+    await state.clear()
+    await state.update_data(client_name=client_name)

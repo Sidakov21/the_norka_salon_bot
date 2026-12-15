@@ -1,0 +1,72 @@
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton
+from bot.config import settings
+
+
+def get_main_menu_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="💇‍♀️ Уход / стрижка", callback_data="service_care_haircut")],
+            [InlineKeyboardButton(text="🎨 Окрашивание / тонирование", callback_data="service_coloring")],
+            [InlineKeyboardButton(text="⭐ Запись к конкретному мастеру", callback_data="service_specific_master")],
+            [InlineKeyboardButton(text="📸 Работы мастеров", callback_data="show_portfolio")],
+            [InlineKeyboardButton(text="💬 Написать администратору", url=settings.admin_url)],
+        ]
+    )
+
+
+def get_returning_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="Да, уже была", callback_data="client_returning_yes"),
+                InlineKeyboardButton(text="Нет, впервые", callback_data="client_returning_no"),
+            ],
+            [InlineKeyboardButton(text="📸 Работы мастеров", callback_data="show_portfolio")],
+            [InlineKeyboardButton(text="◀️ В главное меню", callback_data="back_to_main")],
+        ]
+    )
+
+
+def get_master_procedures_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="Уход", callback_data="master_proc_care"),
+                InlineKeyboardButton(text="Стрижка", callback_data="master_proc_haircut"),
+            ],
+            [
+                InlineKeyboardButton(text="Окрашивание", callback_data="master_proc_coloring"),
+                InlineKeyboardButton(text="Тонирование", callback_data="master_proc_toning"),
+            ],
+            [InlineKeyboardButton(text="📸 Работы мастеров", callback_data="show_portfolio")],
+            [InlineKeyboardButton(text="◀️ В главное меню", callback_data="back_to_main")],
+        ]
+    )
+
+
+def get_photo_done_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="✅ Готово, перейти к описанию", callback_data="photos_done")],
+            [InlineKeyboardButton(text="📸 Работы мастеров", callback_data="show_portfolio")],
+            [InlineKeyboardButton(text="◀️ В главное меню", callback_data="back_to_main")],
+        ]
+    )
+
+
+def get_transfer_to_admin_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Перейти 🌸", url=settings.admin_url)],
+            [InlineKeyboardButton(text="◀️ В главное меню", callback_data="back_to_main")],
+        ]
+    )
+
+
+def get_portfolio_back_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="◀️ Вернуться к диалогу", callback_data="close_portfolio")],
+            [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_main")],
+        ]
+    )
