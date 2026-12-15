@@ -1,4 +1,4 @@
-# 🌸 Telegram-бот салон красоты «The Norka» (`@the_norka_salon_bot`)
+# 🌸 Telegram-бот салона красоты «The Norka» (`@the_norka_salon_bot`)
 
 Полнофункциональный асинхронный бот на `aiogram 3.x` и `SQLite` (`aiosqlite`), разработанный по техническому заданию и сценариям салона.
 
@@ -14,19 +14,23 @@
 ## 🚀 Быстрый запуск через Docker (рекомендуется)
 
 1. Клонируйте или скопируйте проект на сервер.
-2. Создайте файл `.env` на основе `.env.example`:
+2. Перейдите в папку бота:
+   ```bash
+   cd the_norka_bot
+   ```
+3. Создайте файл `.env` на основе `.env.example`:
    ```bash
    cp .env.example .env
    ```
-3. Заполните `.env` своими данными:
+4. Заполните `.env` своими данными:
    - `BOT_TOKEN` — токен от `@BotFather`
    - `ADMIN_IDS` — ваш Telegram ID (через запятую)
    - `MANAGER_CHAT_ID` — ID чата или группы администраторов
    - `ADMIN_USERNAME` — username администратора для кнопки «Перейти» (без `@`)
-4. Положите файлы прайсов в папку `media/` (опционально):
+5. Положите файлы прайсов в папку `media/` (опционально):
    - `media/price_smolenskaya.pdf`
    - `media/price_tulskaya.pdf`
-5. Запустите контейнер:
+6. Запустите контейнер:
    ```bash
    docker compose up -d --build
    ```
@@ -36,8 +40,9 @@
 ## 🛠 Локальный запуск без Docker
 
 1. Установите Python 3.11+.
-2. Установите зависимости:
+2. Перейдите в папку бота и установите зависимости:
    ```bash
+   cd the_norka_bot
    pip install -r requirements.txt
    ```
 3. Настройте файл `.env`.
