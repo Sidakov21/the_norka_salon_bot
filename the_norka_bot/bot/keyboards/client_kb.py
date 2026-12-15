@@ -1,6 +1,30 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton
 from bot.config import settings
 
+# Тексты кнопок нижней (reply) панели — по ним common.py ловит сообщения.
+BTN_HOME = "🏠 Главное меню"
+BTN_PORTFOLIO = "📸 Работы мастеров"
+BTN_PRICE = "📄 Прайс"
+BTN_ADMIN_CONTACT = "💬 Администратор"
+BTN_ADMIN_PANEL = "🛠 Админ-панель"
+
+
+def get_bottom_menu_kb(user_id: int | None = None) -> ReplyKeyboardMarkup:
+    """Постоянная панель под полем ввода: главное меню, портфолио, прайс
+    и связь с администратором — чтобы не приходилось вводить команды вручную.
+    Кнопку админки показываем только админам из ADMIN_IDS."""
+    keyboard = [
+        [KeyboardButton(text=BTN_HOME), KeyboardButton(text=BTN_PORTFOLIO)],
+        [KeyboardButton(text=BTN_PRICE), KeyboardButton(text=BTN_ADMIN_CONTACT)],
+    ]
+    if user_id is not None and user_id in settings.admin_ids_list:
+        keyboard.append([KeyboardButton(text=BTN_ADMIN_PANEL)])
+    return ReplyKeyboardMarkup(
+        keyboard=keyboard,
+        resize_keyboard=True,
+        input_field_placeholder="Выберите действие 👇",
+    )
+
 
 def get_main_menu_kb(user_id: int | None = None) -> InlineKeyboardMarkup:
     keyboard = [

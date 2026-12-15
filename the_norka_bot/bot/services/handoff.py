@@ -1,8 +1,7 @@
-import asyncio
 from typing import Optional
 from pathlib import Path
 from aiogram import Bot
-from aiogram.types import FSInputFile, InputMediaPhoto
+from aiogram.types import FSInputFile, InputMediaDocument, InputMediaPhoto
 
 from bot.config import settings
 from bot.database.queries import save_request
@@ -24,13 +23,17 @@ def _price_caption(price_path: Path) -> str:
     return f"📄 Прайс: {price_path.name}"
 
 
-async def _send_price_file(bot: Bot, chat_id: int, price_path: Path) -> None:
-    caption = _price_caption(price_path)
+def _price_cache_key(price_path: Path) -> Optional[str]:
     try:
         stat = price_path.stat()
-        cache_key = f"{price_path.resolve()}:{stat.st_mtime_ns}:{stat.st_size}"
     except OSError:
-        cache_key = None
+        return None
+    return f"{price_path.resolve()}:{stat.st_mtime_ns}:{stat.st_size}"
+
+
+async def _send_price_file(bot: Bot, chat_id: int, price_path: Path) -> None:
+    caption = _price_caption(price_path)
+    cache_key = _price_cache_key(price_path)
 
     cached_file_id = _price_file_id_cache.get(cache_key) if cache_key else None
     if cached_file_id:
@@ -56,19 +59,50 @@ async def send_price_files(bot: Bot, chat_id: int) -> None:
     # Собираем все PDF-файлы из папки media
     price_files = sorted(media_dir.glob("*.pdf")) if media_dir.is_dir() else []
 
-    if price_files:
-        # Отправляем параллельно, а не по одному: раньше цикл ждал
-        # загрузки каждого файла по очереди, отсюда и была задержка.
-        # return_exceptions=True — падение одного файла не роняет остальные.
-        results = await asyncio.gather(
-            *(_send_price_file(bot, chat_id, path) for path in price_files),
-            return_exceptions=True,
-        )
-        for path, result in zip(price_files, results):
-            if isinstance(result, Exception):
-                print(f"Не удалось отправить прайс {path.name} в чат {chat_id}: {result}")
-        if any(not isinstance(r, Exception) for r in results):
+    if len(price_files) == 1:
+        try:
+            await _send_price_file(bot, chat_id, price_files[0])
             return
+        except Exception as e:
+            print(f"Не удалось отправить прайс {price_files[0].name} в чат {chat_id}: {e}")
+    elif price_files:
+        # Несколько файлов отправляем ОДНИМ запросом-альбомом
+        # (send_media_group), а не параллельными вызовами: Telegram
+        # ограничивает бота при частой отправке в один чат, и при
+        # параллельной загрузке второй файл получал отказ.
+        # Альбом — это один API-вызов, порядок файлов в нём сохраняется.
+        cache_keys = [_price_cache_key(p) for p in price_files]
+        captions = [_price_caption(p) for p in price_files]
+        # В альбоме подпись видна только у первого файла — собираем все
+        # подписи в одну, чтобы клиент видел оба филиала.
+        album_caption = "📄 Прайсы филиалов:\n" + "\n".join(captions)
+        media_group = [
+            InputMediaDocument(
+                media=_price_file_id_cache.get(key) or FSInputFile(path),
+                caption=album_caption if idx == 0 else None,
+            )
+            for idx, (path, key) in enumerate(zip(price_files, cache_keys))
+        ]
+        try:
+            messages = await bot.send_media_group(chat_id=chat_id, media=media_group)
+            # Кэшируем file_id из ответа, чтобы в следующий раз файлы
+            # не загружались заново, а отправлялись готовыми ссылками.
+            for key, message in zip(cache_keys, messages):
+                if key and message.document:
+                    _price_file_id_cache[key] = message.document.file_id
+            return
+        except Exception as e:
+            print(f"Не удалось отправить прайсы альбомом в чат {chat_id}: {e}, пробуем по одному")
+            # Запасной вариант: последовательная отправка по одному файлу
+            sent_any = False
+            for price_path in price_files:
+                try:
+                    await _send_price_file(bot, chat_id, price_path)
+                    sent_any = True
+                except Exception as e2:
+                    print(f"Не удалось отправить прайс {price_path.name} в чат {chat_id}: {e2}")
+            if sent_any:
+                return
 
     await bot.send_message(
         chat_id=chat_id,

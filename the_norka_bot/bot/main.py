@@ -4,6 +4,7 @@ import sys
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.types import BotCommand, BotCommandScopeChat, BotCommandScopeDefault
 
 from bot.config import settings
 from bot.database.db import init_db
@@ -32,6 +33,24 @@ async def main() -> None:
     dp.include_router(care_haircut.router)
     dp.include_router(coloring.router)
     dp.include_router(specific_master.router)
+
+    # Команды по кнопке меню в Telegram: /start — всем,
+    # /admin — только персонально админам из ADMIN_IDS.
+    try:
+        await bot.set_my_commands(
+            [BotCommand(command="start", description="🏠 Главное меню")],
+            scope=BotCommandScopeDefault(),
+        )
+        for admin_id in settings.admin_ids_list:
+            await bot.set_my_commands(
+                [
+                    BotCommand(command="start", description="🏠 Главное меню"),
+                    BotCommand(command="admin", description="🛠 Админ-панель"),
+                ],
+                scope=BotCommandScopeChat(chat_id=admin_id),
+            )
+    except Exception as e:
+        logger.warning(f"Не удалось установить команды бота: {e}")
 
     logger.info("Запуск поллинга Telegram-бота «The Norka»...")
     await bot.delete_webhook(drop_pending_updates=True)
