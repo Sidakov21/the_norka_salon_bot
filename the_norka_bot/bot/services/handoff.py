@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional
 from pathlib import Path
 from aiogram import Bot
@@ -6,31 +7,74 @@ from aiogram.types import FSInputFile, InputMediaPhoto
 from bot.config import settings
 from bot.database.queries import save_request
 
+# Кэш file_id уже загруженных прайсов: {ключ: file_id}.
+# Ключ включает путь, mtime и размер файла — если PDF на сервере
+# заменят, ключ изменится и файл переотправится по-новому.
+# Повторная отправка по file_id не загружает байты файла заново,
+# поэтому прайс уходит практически мгновенно.
+_price_file_id_cache: dict[str, str] = {}
+
+
+def _price_caption(price_path: Path) -> str:
+    name = price_path.name.lower()
+    if "smolenskaya" in name or "смоленск" in name:
+        return "📍 Прайс — филиал м. Смоленская"
+    if "tulskaya" in name or "тульск" in name:
+        return "📍 Прайс — филиал м. Тульская"
+    return f"📄 Прайс: {price_path.name}"
+
+
+async def _send_price_file(bot: Bot, chat_id: int, price_path: Path) -> None:
+    caption = _price_caption(price_path)
+    try:
+        stat = price_path.stat()
+        cache_key = f"{price_path.resolve()}:{stat.st_mtime_ns}:{stat.st_size}"
+    except OSError:
+        cache_key = None
+
+    cached_file_id = _price_file_id_cache.get(cache_key) if cache_key else None
+    if cached_file_id:
+        await bot.send_document(
+            chat_id=chat_id,
+            document=cached_file_id,
+            caption=caption,
+        )
+        return
+
+    message = await bot.send_document(
+        chat_id=chat_id,
+        document=FSInputFile(price_path),
+        caption=caption,
+    )
+    if cache_key and message.document:
+        _price_file_id_cache[cache_key] = message.document.file_id
+
 
 async def send_price_files(bot: Bot, chat_id: int) -> None:
     media_dir = settings.media_path
-    smolenskaya = media_dir / "price_smolenskaya.pdf"
-    tulskaya = media_dir / "price_tulskaya.pdf"
 
-    sent = False
-    for price_path, caption in [
-        (smolenskaya, "📍 Прайс — филиал м. Смоленская"),
-        (tulskaya, "📍 Прайс — филиал м. Тульская"),
-    ]:
-        if price_path.exists():
-            await bot.send_document(
-                chat_id=chat_id,
-                document=FSInputFile(price_path),
-                caption=caption,
-            )
-            sent = True
+    # Собираем все PDF-файлы из папки media
+    price_files = sorted(media_dir.glob("*.pdf")) if media_dir.is_dir() else []
 
-    if not sent:
-        await bot.send_message(
-            chat_id=chat_id,
-            text="📄 *Прайс-листы филиалов:*\n• м. Смоленская (Трубниковский пер., 4, стр. 2)\n• м. Тульская (Автозаводская, 26/1)\n\n*(Файлы прайсов будут загружены в ближайшее время)*",
-            parse_mode="Markdown",
+    if price_files:
+        # Отправляем параллельно, а не по одному: раньше цикл ждал
+        # загрузки каждого файла по очереди, отсюда и была задержка.
+        # return_exceptions=True — падение одного файла не роняет остальные.
+        results = await asyncio.gather(
+            *(_send_price_file(bot, chat_id, path) for path in price_files),
+            return_exceptions=True,
         )
+        for path, result in zip(price_files, results):
+            if isinstance(result, Exception):
+                print(f"Не удалось отправить прайс {path.name} в чат {chat_id}: {result}")
+        if any(not isinstance(r, Exception) for r in results):
+            return
+
+    await bot.send_message(
+        chat_id=chat_id,
+        text="📄 *Прайс-листы филиалов:*\n• м. Смоленская (Трубниковский пер., 4, стр. 2)\n• м. Тульская (Автозаводская, 26/1)\n\n*(Файлы прайсов будут загружены в ближайшее время)*",
+        parse_mode="Markdown",
+    )
 
 
 async def send_handoff_to_admins(

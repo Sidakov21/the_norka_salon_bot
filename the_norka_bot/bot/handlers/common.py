@@ -46,7 +46,7 @@ async def process_name(message: Message, state: FSMContext) -> None:
 
     await message.answer(
         f"Приятно познакомиться, {client_name}! 🌸\nВыберите интересующую вас услугу или действие:",
-        reply_markup=get_main_menu_kb(),
+        reply_markup=get_main_menu_kb(user_id=user.id if user else None),
     )
     await state.set_state(ClientRegistration.waiting_for_service)
 
@@ -59,7 +59,7 @@ async def cb_back_to_main(callback: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(ClientRegistration.waiting_for_service)
     await callback.message.answer(
         f"{client_name}, выберите направление услуги:",
-        reply_markup=get_main_menu_kb(),
+        reply_markup=get_main_menu_kb(user_id=callback.from_user.id if callback.from_user else None),
     )
 
 
@@ -87,5 +87,5 @@ async def cb_close_portfolio(callback: CallbackQuery, state: FSMContext) -> None
 
     await callback.message.answer(
         "Возвращаемся к диалогу 🌸 Продолжайте с шага, на котором остановились, либо перейдите в меню.",
-        reply_markup=get_main_menu_kb(),
+        reply_markup=get_main_menu_kb(user_id=callback.from_user.id if callback.from_user else None),
     )

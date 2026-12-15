@@ -2,16 +2,23 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeybo
 from bot.config import settings
 
 
-def get_main_menu_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="💇‍♀️ Уход / стрижка", callback_data="service_care_haircut")],
-            [InlineKeyboardButton(text="🎨 Окрашивание / тонирование", callback_data="service_coloring")],
-            [InlineKeyboardButton(text="⭐ Запись к конкретному мастеру", callback_data="service_specific_master")],
-            [InlineKeyboardButton(text="📸 Работы мастеров", callback_data="show_portfolio")],
-            [InlineKeyboardButton(text="💬 Написать администратору", url=settings.admin_url)],
-        ]
+def get_main_menu_kb(user_id: int | None = None) -> InlineKeyboardMarkup:
+    keyboard = [
+        [InlineKeyboardButton(text="💇‍♀️ Уход / стрижка", callback_data="service_care_haircut")],
+        [InlineKeyboardButton(text="🎨 Окрашивание / тонирование", callback_data="service_coloring")],
+        [InlineKeyboardButton(text="⭐ Запись к конкретному мастеру", callback_data="service_specific_master")],
+        [InlineKeyboardButton(text="📸 Работы мастеров", callback_data="show_portfolio")],
+    ]
+    # Кнопку админки показываем только пользователям из ADMIN_IDS.
+    # Сам переход дополнительно защищён проверкой is_admin в обработчике admin_main.
+    if user_id is not None and user_id in settings.admin_ids_list:
+        keyboard.append(
+            [InlineKeyboardButton(text="🛠 Админ-панель", callback_data="admin_main")]
+        )
+    keyboard.append(
+        [InlineKeyboardButton(text="💬 Написать администратору", url=settings.admin_url)]
     )
+    return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
 
 def get_returning_kb() -> InlineKeyboardMarkup:
