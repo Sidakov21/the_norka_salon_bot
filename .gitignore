@@ -1,11 +1,27 @@
+# --- Environment & Sensitive Data ---
 .env
+the_norka_bot/.env
+
+# --- Python & Virtual Environments ---
 __pycache__/
 *.py[cod]
 *$py.class
 .venv/
 venv/
-data/*.db
-data/*.sqlite3
+ENV/
+
+# --- Database & Storage ---
+data/
+the_norka_bot/data/
+*.db
+*.sqlite3
+
+# --- OS & IDE ---
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# --- Temporary / Office files ---
 *.docx
 *.txt
