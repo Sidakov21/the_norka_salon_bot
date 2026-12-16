@@ -18,6 +18,11 @@ router = Router(name="specific_master")
 async def process_specific_master_start(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     data = await state.get_data()
+    if not data.get("client_name"):
+        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
+    data = await state.get_data()
     client_name = data.get("client_name", "Дарья")
 
     prompt = (await templates.get_text("choose_master", templates.CHOOSE_MASTER_PROMPT)).format(name=client_name)
@@ -52,6 +57,11 @@ async def process_master_name(message: Message, state: FSMContext) -> None:
 @router.callback_query(SpecificMasterFlow.waiting_for_procedure, F.data.in_(["master_proc_care", "master_proc_haircut"]))
 async def process_master_care_haircut(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    data = await state.get_data()
+    if not data.get("client_name"):
+        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
     data = await state.get_data()
     client_name = data.get("client_name", "Дарья")
     master_name = data.get("master_name", "Не указан")

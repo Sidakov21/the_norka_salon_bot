@@ -124,6 +124,11 @@ async def process_name(message: Message, state: FSMContext) -> None:
 async def cb_back_to_main(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     data = await state.get_data()
+    if not data.get("client_name"):
+        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
+    data = await state.get_data()
     client_name = data.get("client_name", "Гость")
     await state.set_state(ClientRegistration.waiting_for_service)
     await callback.message.answer(
@@ -150,6 +155,10 @@ async def cb_show_portfolio(callback: CallbackQuery, state: FSMContext) -> None:
 async def cb_close_portfolio(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     data = await state.get_data()
+    if not data.get("client_name"):
+        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
     saved_state = data.get("saved_state_before_portfolio")
     if saved_state:
         await state.set_state(saved_state)

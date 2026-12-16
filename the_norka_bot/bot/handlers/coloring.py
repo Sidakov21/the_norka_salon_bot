@@ -17,6 +17,11 @@ router = Router(name="coloring")
 @router.callback_query(F.data == "service_coloring")
 async def process_coloring_start(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    data = await state.get_data()
+    if not data.get("client_name"):
+        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
     bot = callback.bot
 
     prices_notice = await templates.get_text("prices_notice", templates.PRICES_NOTICE_TEXT)
@@ -38,6 +43,11 @@ async def process_coloring_start(callback: CallbackQuery, state: FSMContext) -> 
 @router.callback_query(ColoringFlow.waiting_returning_choice, F.data == "client_returning_no")
 async def process_new_client(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    data = await state.get_data()
+    if not data.get("client_name"):
+        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
     await state.update_data(is_returning=False, photos=[])
 
     photos_prompt = await templates.get_text("new_client_photos", templates.NEW_CLIENT_PHOTOS_PROMPT)
@@ -65,6 +75,11 @@ async def process_photo_received(message: Message, state: FSMContext) -> None:
 @router.callback_query(ColoringFlow.waiting_for_photos, F.data == "photos_done")
 async def process_photos_done(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    data = await state.get_data()
+    if not data.get("client_name"):
+        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
     history_prompt = await templates.get_text("new_client_history", templates.NEW_CLIENT_HISTORY_PROMPT)
     await callback.message.answer(history_prompt)
     await state.set_state(ColoringFlow.waiting_for_history)
@@ -74,6 +89,10 @@ async def process_photos_done(callback: CallbackQuery, state: FSMContext) -> Non
 async def process_history_received(message: Message, state: FSMContext) -> None:
     hair_history = message.text or message.caption or "Клиент прислал сообщение без текста"
     data = await state.get_data()
+    if not data.get("client_name"):
+        await message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
     client_name = data.get("client_name", "Дарья")
     photos = data.get("photos", [])
     master_name = data.get("master_name")
@@ -108,6 +127,11 @@ async def process_history_received(message: Message, state: FSMContext) -> None:
 @router.callback_query(ColoringFlow.waiting_returning_choice, F.data == "client_returning_yes")
 async def process_returning_client(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    data = await state.get_data()
+    if not data.get("client_name"):
+        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
     await state.update_data(is_returning=True)
 
     proc_prompt = await templates.get_text("returning_procedures", templates.RETURNING_CLIENT_PROCEDURES_PROMPT)
@@ -119,6 +143,10 @@ async def process_returning_client(callback: CallbackQuery, state: FSMContext) -
 async def process_returning_procedures_answer(message: Message, state: FSMContext) -> None:
     procedures_history = message.text or message.caption or "Клиент не указал процедуры"
     data = await state.get_data()
+    if not data.get("client_name"):
+        await message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
     client_name = data.get("client_name", "Дарья")
     master_name = data.get("master_name")
     branch = f"Окрашивание / тонирование (мастер: {master_name})" if master_name else "Окрашивание / тонирование"

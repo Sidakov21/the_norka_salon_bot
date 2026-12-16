@@ -13,6 +13,11 @@ router = Router(name="care_haircut")
 async def process_care_haircut(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     data = await state.get_data()
+    if not data.get("client_name"):
+        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
+    data = await state.get_data()
     client_name = data.get("client_name", "Дарья")
     bot = callback.bot
 
