@@ -21,25 +21,18 @@ async def process_coloring_start(callback: CallbackQuery, state: FSMContext) -> 
     await callback.answer()
     user = callback.from_user
     user_id = user.id
-    data = await state.get_data()
     client_name = await get_client_name(user_id, state)  # берёт имя из state или БД
     if not client_name:
         await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
-    bot = callback.bot
 
-    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
-    # (не при запуске услуги), поэтому убрали автоматическую отправку
-
-    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
-    # (не при запуске услуги), поэтому убрали автоматическую отправку
-
-    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
-    # (не при запуске услуги), поэтому убрали автоматическую отправку
-
-    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
-    # (не при запуске услуги), поэтому автоматической отправки нет.
+    returning_q = await templates.get_text("returning_question", templates.RETURNING_QUESTION_TEXT)
+    await callback.message.answer(
+        returning_q,
+        reply_markup=get_returning_kb(),
+    )
+    await state.set_state(ColoringFlow.waiting_returning_choice)
 
 
 @router.callback_query(ColoringFlow.waiting_returning_choice, F.data == "client_returning_no")
