@@ -3,12 +3,14 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from bot.keyboards.client_kb import (
+    get_main_menu_kb,
     get_master_procedures_kb,
     get_returning_kb,
     get_transfer_to_admin_kb,
 )
-from bot.services.handoff import send_price_files, send_handoff_to_admins
-from bot.states.forms import SpecificMasterFlow, ColoringFlow
+from bot.handlers.common import get_client_name
+from bot.services.handoff import send_handoff_to_admins
+from bot.states.forms import ClientRegistration, SpecificMasterFlow, ColoringFlow
 from bot.texts import templates
 
 router = Router(name="specific_master")
@@ -17,8 +19,11 @@ router = Router(name="specific_master")
 @router.callback_query(F.data == "service_specific_master")
 async def process_specific_master_start(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    user = callback.from_user
+    user_id = user.id
     data = await state.get_data()
-    if not data.get("client_name"):
+    client_name = await get_client_name(user_id, state)
+    if not client_name:
         await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
@@ -26,7 +31,9 @@ async def process_specific_master_start(callback: CallbackQuery, state: FSMConte
     client_name = data.get("client_name", "Дарья")
 
     prompt = (await templates.get_text("choose_master", templates.CHOOSE_MASTER_PROMPT)).format(name=client_name)
+    master_list = await templates.get_text("choose_master_list", templates.CHOOSE_MASTER_LIST)
     await callback.message.answer(prompt)
+    await callback.message.answer(master_list)
     await state.set_state(SpecificMasterFlow.waiting_for_master_name)
 
 
@@ -34,17 +41,13 @@ async def process_specific_master_start(callback: CallbackQuery, state: FSMConte
 async def process_master_name(message: Message, state: FSMContext) -> None:
     master_name = message.text.strip() if message.text else "Мастер"
     await state.update_data(master_name=master_name)
-    data = await state.get_data()
-    client_name = data.get("client_name", "Дарья")
+    user = message.from_user
+    user_id = user.id
+    client_name = await get_client_name(user_id, state)
     bot = message.bot
 
-    prices_notice = await templates.get_text("prices_notice", templates.PRICES_NOTICE_TEXT)
-    await message.answer(prices_notice)
-
-    prices_scroll = await templates.get_text("prices_scroll", templates.PRICES_SCROLL_TEXT)
-    await message.answer(prices_scroll)
-
-    await send_price_files(bot, message.chat.id)
+    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
+    # (не при запуске услуги), поэтому автоматической отправки нет.
 
     proc_prompt = (await templates.get_text("choose_master_proc", templates.CHOOSE_PROCEDURE_FOR_MASTER_PROMPT)).format(name=client_name)
     await message.answer(
@@ -57,13 +60,14 @@ async def process_master_name(message: Message, state: FSMContext) -> None:
 @router.callback_query(SpecificMasterFlow.waiting_for_procedure, F.data.in_(["master_proc_care", "master_proc_haircut"]))
 async def process_master_care_haircut(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    data = await state.get_data()
-    if not data.get("client_name"):
+    user = callback.from_user
+    user_id = user.id
+    client_name = await get_client_name(user_id, state)
+    if not client_name:
         await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
     data = await state.get_data()
-    client_name = data.get("client_name", "Дарья")
     master_name = data.get("master_name", "Не указан")
     proc_name = "Уход" if callback.data == "master_proc_care" else "Стрижка"
     bot = callback.bot

@@ -99,3 +99,16 @@ async def set_custom_text(key: str, value: str) -> None:
         await conn.commit()
     finally:
         await conn.close()
+
+
+async def get_user_full_name(user_id: int) -> Optional[str]:
+    """Возвращает полное имя пользователя из БД по user_id."""
+    conn = await get_connection()
+    try:
+        cursor = await conn.execute(
+            "SELECT full_name FROM users WHERE user_id = ?", (user_id,)
+        )
+        row = await cursor.fetchone()
+        return row["full_name"] if row else None
+    finally:
+        await conn.close()

@@ -4,7 +4,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, CallbackQuery
 
 from bot.config import settings
-from bot.database.queries import upsert_user
+from bot.database.queries import upsert_user, get_user_full_name
 from bot.keyboards.admin_kb import get_admin_main_kb
 from bot.keyboards.client_kb import (
     BTN_ADMIN_CONTACT,
@@ -20,6 +20,14 @@ from bot.keyboards.client_kb import (
 from bot.services.handoff import send_price_files
 from bot.states.forms import ClientRegistration
 from bot.texts import templates
+
+# Функция для получения имени клиента из состояния или БД
+async def get_client_name(user_id: int, state: FSMContext) -> str:
+    data = await state.get_data()
+    if data.get("client_name"):
+        return data["client_name"]
+    full_name = await get_user_full_name(user_id)
+    return full_name if full_name else ""
 
 router = Router(name="common")
 

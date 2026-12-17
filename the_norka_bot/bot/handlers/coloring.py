@@ -3,11 +3,13 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from bot.keyboards.client_kb import (
+    get_main_menu_kb,
     get_returning_kb,
     get_photo_done_kb,
     get_transfer_to_admin_kb,
 )
-from bot.services.handoff import send_price_files, send_handoff_to_admins
+from bot.handlers.common import get_client_name
+from bot.services.handoff import send_handoff_to_admins
 from bot.states.forms import ColoringFlow
 from bot.texts import templates
 
@@ -17,34 +19,36 @@ router = Router(name="coloring")
 @router.callback_query(F.data == "service_coloring")
 async def process_coloring_start(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    user = callback.from_user
+    user_id = user.id
     data = await state.get_data()
-    if not data.get("client_name"):
+    client_name = await get_client_name(user_id, state)  # берёт имя из state или БД
+    if not client_name:
         await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
     bot = callback.bot
 
-    prices_notice = await templates.get_text("prices_notice", templates.PRICES_NOTICE_TEXT)
-    await callback.message.answer(prices_notice)
+    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
+    # (не при запуске услуги), поэтому убрали автоматическую отправку
 
-    prices_scroll = await templates.get_text("prices_scroll", templates.PRICES_SCROLL_TEXT)
-    await callback.message.answer(prices_scroll)
+    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
+    # (не при запуске услуги), поэтому убрали автоматическую отправку
 
-    await send_price_files(bot, callback.message.chat.id)
+    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
+    # (не при запуске услуги), поэтому убрали автоматическую отправку
 
-    returning_q = await templates.get_text("returning_question", templates.RETURNING_QUESTION_TEXT)
-    await callback.message.answer(
-        returning_q,
-        reply_markup=get_returning_kb(),
-    )
-    await state.set_state(ColoringFlow.waiting_returning_choice)
+    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
+    # (не при запуске услуги), поэтому автоматической отправки нет.
 
 
 @router.callback_query(ColoringFlow.waiting_returning_choice, F.data == "client_returning_no")
 async def process_new_client(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    data = await state.get_data()
-    if not data.get("client_name"):
+    user = callback.from_user
+    user_id = user.id
+    client_name = await get_client_name(user_id, state)
+    if not client_name:
         await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
@@ -75,8 +79,10 @@ async def process_photo_received(message: Message, state: FSMContext) -> None:
 @router.callback_query(ColoringFlow.waiting_for_photos, F.data == "photos_done")
 async def process_photos_done(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    data = await state.get_data()
-    if not data.get("client_name"):
+    user = callback.from_user
+    user_id = user.id
+    client_name = await get_client_name(user_id, state)
+    if not client_name:
         await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
@@ -89,11 +95,13 @@ async def process_photos_done(callback: CallbackQuery, state: FSMContext) -> Non
 async def process_history_received(message: Message, state: FSMContext) -> None:
     hair_history = message.text or message.caption or "Клиент прислал сообщение без текста"
     data = await state.get_data()
-    if not data.get("client_name"):
+    user = message.from_user
+    user_id = user.id
+    client_name = await get_client_name(user_id, state)  # берём из state или БД
+    if not client_name:
         await message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
-    client_name = data.get("client_name", "Дарья")
     photos = data.get("photos", [])
     master_name = data.get("master_name")
     branch = f"Окрашивание / тонирование (мастер: {master_name})" if master_name else "Окрашивание / тонирование"
@@ -127,8 +135,10 @@ async def process_history_received(message: Message, state: FSMContext) -> None:
 @router.callback_query(ColoringFlow.waiting_returning_choice, F.data == "client_returning_yes")
 async def process_returning_client(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    data = await state.get_data()
-    if not data.get("client_name"):
+    user = callback.from_user
+    user_id = user.id
+    client_name = await get_client_name(user_id, state)
+    if not client_name:
         await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
@@ -143,11 +153,13 @@ async def process_returning_client(callback: CallbackQuery, state: FSMContext) -
 async def process_returning_procedures_answer(message: Message, state: FSMContext) -> None:
     procedures_history = message.text or message.caption or "Клиент не указал процедуры"
     data = await state.get_data()
-    if not data.get("client_name"):
+    user = message.from_user
+    user_id = user.id
+    client_name = await get_client_name(user_id, state)
+    if not client_name:
         await message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
-    client_name = data.get("client_name", "Дарья")
     master_name = data.get("master_name")
     branch = f"Окрашивание / тонирование (мастер: {master_name})" if master_name else "Окрашивание / тонирование"
 
