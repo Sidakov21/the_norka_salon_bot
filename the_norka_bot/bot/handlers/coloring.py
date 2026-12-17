@@ -10,7 +10,7 @@ from bot.keyboards.client_kb import (
 )
 from bot.handlers.common import get_client_name
 from bot.services.handoff import send_handoff_to_admins
-from bot.states.forms import ColoringFlow
+from bot.states.forms import ClientRegistration, ColoringFlow
 from bot.texts import templates
 
 router = Router(name="coloring")
