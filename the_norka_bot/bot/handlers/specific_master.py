@@ -37,7 +37,7 @@ async def process_specific_master_start(callback: CallbackQuery, state: FSMConte
     await state.set_state(SpecificMasterFlow.waiting_for_master_name)
 
 
-@router.message(SpecificMasterFlow.waiting_for_master_name)
+@router.message(SpecificMasterFlow.waiting_for_master_name, F.text, ~F.text.startswith("/"))
 async def process_master_name(message: Message, state: FSMContext) -> None:
     master_name = message.text.strip() if message.text else "Мастер"
     await state.update_data(master_name=master_name)
@@ -103,6 +103,8 @@ async def process_master_care_haircut(callback: CallbackQuery, state: FSMContext
 @router.callback_query(ColoringFlow.waiting_returning_choice, F.data.in_(["master_proc_coloring", "master_proc_toning"]))
 async def process_master_coloring_toning(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    selected_service = "Окрашивание" if callback.data == "master_proc_coloring" else "Тонирование"
+    await state.update_data(selected_service=selected_service)
     returning_q = await templates.get_text("returning_question", templates.RETURNING_QUESTION_TEXT)
     await callback.message.answer(
         returning_q,

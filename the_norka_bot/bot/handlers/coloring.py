@@ -16,7 +16,7 @@ from bot.texts import templates
 router = Router(name="coloring")
 
 
-@router.callback_query(F.data == "service_coloring")
+@router.callback_query(F.data.in_(["service_coloring", "service_toning"]))
 async def process_coloring_start(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     user = callback.from_user
@@ -26,6 +26,10 @@ async def process_coloring_start(callback: CallbackQuery, state: FSMContext) -> 
         await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
+
+    selected_service = "Окрашивание" if callback.data == "service_coloring" else "Тонирование"
+    await state.clear()
+    await state.update_data(client_name=client_name, selected_service=selected_service)
 
     prices_notice = await templates.get_text("prices_notice", templates.PRICES_NOTICE_TEXT)
     await callback.message.answer(prices_notice)
@@ -79,6 +83,13 @@ async def process_photo_received(message: Message, state: FSMContext) -> None:
 @router.callback_query(ColoringFlow.waiting_for_photos, F.data == "photos_done")
 async def process_photos_done(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    data = await state.get_data()
+    if not data.get("photos"):
+        await callback.message.answer(
+            "Сначала отправьте хотя бы одно фото волос, затем нажмите кнопку продолжения.",
+            reply_markup=get_photo_done_kb(),
+        )
+        return
     user = callback.from_user
     user_id = user.id
     client_name = await get_client_name(user_id, state)
@@ -91,7 +102,8 @@ async def process_photos_done(callback: CallbackQuery, state: FSMContext) -> Non
     await state.set_state(ColoringFlow.waiting_for_history)
 
 
-@router.message(ColoringFlow.waiting_for_history)
+@router.message(ColoringFlow.waiting_for_history, F.text, ~F.text.startswith("/"))
+@router.message(ColoringFlow.waiting_for_history, F.caption)
 async def process_history_received(message: Message, state: FSMContext) -> None:
     hair_history = message.text or message.caption or "Клиент прислал сообщение без текста"
     data = await state.get_data()
@@ -104,7 +116,8 @@ async def process_history_received(message: Message, state: FSMContext) -> None:
         return
     photos = data.get("photos", [])
     master_name = data.get("master_name")
-    branch = f"Окрашивание / тонирование (мастер: {master_name})" if master_name else "Окрашивание / тонирование"
+    selected_service = data.get("selected_service", "Окрашивание / тонирование")
+    branch = f"{selected_service} (мастер: {master_name})" if master_name else selected_service
 
     user = message.from_user
     await send_handoff_to_admins(
@@ -149,7 +162,8 @@ async def process_returning_client(callback: CallbackQuery, state: FSMContext) -
     await state.set_state(ColoringFlow.waiting_for_returning_procedures)
 
 
-@router.message(ColoringFlow.waiting_for_returning_procedures)
+@router.message(ColoringFlow.waiting_for_returning_procedures, F.text, ~F.text.startswith("/"))
+@router.message(ColoringFlow.waiting_for_returning_procedures, F.caption)
 async def process_returning_procedures_answer(message: Message, state: FSMContext) -> None:
     procedures_history = message.text or message.caption or "Клиент не указал процедуры"
     data = await state.get_data()
@@ -161,7 +175,8 @@ async def process_returning_procedures_answer(message: Message, state: FSMContex
         await state.set_state(ClientRegistration.waiting_for_name)
         return
     master_name = data.get("master_name")
-    branch = f"Окрашивание / тонирование (мастер: {master_name})" if master_name else "Окрашивание / тонирование"
+    selected_service = data.get("selected_service", "Окрашивание / тонирование")
+    branch = f"{selected_service} (мастер: {master_name})" if master_name else selected_service
 
     user = message.from_user
     await send_handoff_to_admins(

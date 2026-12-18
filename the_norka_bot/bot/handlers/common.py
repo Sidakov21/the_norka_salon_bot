@@ -107,7 +107,7 @@ async def bottom_admin_panel(message: Message, state: FSMContext) -> None:
     )
 
 
-@router.message(ClientRegistration.waiting_for_name)
+@router.message(ClientRegistration.waiting_for_name, F.text, ~F.text.startswith("/"))
 async def process_name(message: Message, state: FSMContext) -> None:
     client_name = message.text.strip() if message.text else "Гость"
     await state.update_data(client_name=client_name)

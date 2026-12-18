@@ -28,8 +28,10 @@ def get_bottom_menu_kb(user_id: int | None = None) -> ReplyKeyboardMarkup:
 
 def get_main_menu_kb(user_id: int | None = None) -> InlineKeyboardMarkup:
     keyboard = [
-        [InlineKeyboardButton(text="💇‍♀️ Уход / стрижка", callback_data="service_care_haircut")],
-        [InlineKeyboardButton(text="🎨 Окрашивание / тонирование", callback_data="service_coloring")],
+        [InlineKeyboardButton(text="💆 Уход", callback_data="service_care")],
+        [InlineKeyboardButton(text="✂️ Стрижка", callback_data="service_haircut")],
+        [InlineKeyboardButton(text="🎨 Окрашивание", callback_data="service_coloring")],
+        [InlineKeyboardButton(text="🌿 Тонирование", callback_data="service_toning")],
         [InlineKeyboardButton(text="⭐ Запись к конкретному мастеру", callback_data="service_specific_master")],
         [InlineKeyboardButton(text="📸 Работы мастеров", callback_data="show_portfolio")],
     ]

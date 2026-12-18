@@ -119,7 +119,8 @@ async def cb_cancel_edit(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.message.answer("Редактирование отменено.", reply_markup=get_admin_main_kb())
 
 
-@router.message(AdminState.waiting_for_text_value)
+@router.message(AdminState.waiting_for_text_value, F.text, ~F.text.startswith("/"))
+@router.message(AdminState.waiting_for_text_value, F.caption)
 async def process_new_text_value(message: Message, state: FSMContext) -> None:
     if not is_admin(message.from_user.id):
         return

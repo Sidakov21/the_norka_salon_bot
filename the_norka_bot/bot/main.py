@@ -8,7 +8,7 @@ from aiogram.types import BotCommand, BotCommandScopeChat, BotCommandScopeDefaul
 
 from bot.config import settings
 from bot.database.db import init_db
-from bot.handlers import common, care_haircut, coloring, specific_master, admin
+from bot.handlers import common, care_haircut, coloring, specific_master, admin, fallback
 
 
 async def main() -> None:
@@ -33,6 +33,7 @@ async def main() -> None:
     dp.include_router(care_haircut.router)
     dp.include_router(coloring.router)
     dp.include_router(specific_master.router)
+    dp.include_router(fallback.router)
 
     # Команды по кнопке меню в Telegram: /start — всем,
     # /admin — только персонально админам из ADMIN_IDS.

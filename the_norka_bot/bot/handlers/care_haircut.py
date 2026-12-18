@@ -11,14 +11,25 @@ from bot.texts import templates
 router = Router(name="care_haircut")
 
 
-@router.callback_query(F.data == "service_care_haircut")
+@router.callback_query(F.data.in_(["service_care", "service_haircut", "service_care_haircut"]))
 async def process_care_haircut(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     user = callback.from_user
     user_id = user.id
-    data = await state.get_data()
     client_name = await get_client_name(user_id, state)
+    if not client_name:
+        await callback.message.answer(
+            "⚠️ Пожалуйста, введите своё имя, чтобы продолжить.",
+            reply_markup=get_main_menu_kb(),
+        )
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
     bot = callback.bot
+    service_name = {
+        "service_care": "Уход",
+        "service_haircut": "Стрижка",
+        "service_care_haircut": "Уход / стрижка",
+    }.get(callback.data or "", "Уход")
 
     prices_notice = await templates.get_text("prices_notice", templates.PRICES_NOTICE_TEXT)
     await callback.message.answer(prices_notice)
@@ -42,5 +53,7 @@ async def process_care_haircut(callback: CallbackQuery, state: FSMContext) -> No
         username=user.username,
         full_name=user.full_name,
         client_name=client_name,
-        branch="Уход / стрижка",
+        branch=service_name,
     )
+    await state.clear()
+    await state.update_data(client_name=client_name)
