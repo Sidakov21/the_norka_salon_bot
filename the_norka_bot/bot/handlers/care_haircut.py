@@ -5,7 +5,7 @@ from aiogram.types import CallbackQuery
 from bot.keyboards.client_kb import get_main_menu_kb, get_transfer_to_admin_kb
 from bot.handlers.common import get_client_name
 from bot.states.forms import ClientRegistration
-from bot.services.handoff import send_handoff_to_admins
+from bot.services.handoff import send_handoff_to_admins, send_price_files
 from bot.texts import templates
 
 router = Router(name="care_haircut")
@@ -28,6 +28,7 @@ async def process_care_haircut(callback: CallbackQuery, state: FSMContext) -> No
 
     prices_scroll = await templates.get_text("prices_scroll", templates.PRICES_SCROLL_TEXT)
     await callback.message.answer(prices_scroll)
+    await send_price_files(bot, callback.message.chat.id)
 
     transfer_text = (await templates.get_text("transfer_admin", templates.TRANSFER_TO_ADMIN_TEXT)).format(name=client_name)
     await callback.message.answer(
@@ -35,9 +36,6 @@ async def process_care_haircut(callback: CallbackQuery, state: FSMContext) -> No
         reply_markup=get_transfer_to_admin_kb(),
     )
 
-    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
-    # (не при запуске услуги), поэтому убрали автоматическую отправку
-    user = callback.from_user
     await send_handoff_to_admins(
         bot=bot,
         user_id=user.id,

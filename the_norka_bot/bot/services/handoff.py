@@ -55,59 +55,25 @@ async def _send_price_file(bot: Bot, chat_id: int, price_path: Path) -> None:
 
 async def send_price_files(bot: Bot, chat_id: int) -> None:
     media_dir = settings.media_path
-
-    # Собираем все PDF-файлы из папки media
     price_files = sorted(media_dir.glob("*.pdf")) if media_dir.is_dir() else []
 
     if not price_files:
         await bot.send_message(
             chat_id=chat_id,
-            text="📄 *Прайс-листы филиалов:*\n• м. Смоленская (Трубниковский пер., 4, стр. 2)\n• м. Тульская (Автозаводская, 26/1)\n\n*(Файлы прайсов будут загружены в ближайшее время)*",
+            text="📄 *Прайс-листы временно недоступны.*",
             parse_mode="Markdown",
         )
         return
 
-    # Предупреждение: файлы будут скидываться дольше обычного
+    # Уведомляем пользователя перед отправкой крупных файлов.
     await bot.send_message(
         chat_id=chat_id,
-        text="⏳ Подготавливаю прайс-листы к отправке... Это может занять некоторое время.",
+        text="🌻 *Отправляю прайсы наших филиалов...*\n\nФайлы могут загружаться несколько минут.",
         parse_mode="Markdown",
     )
 
-    # Отправляем по одному файлу за раз (последовательно), а не параллельно
-    sent = False
     for price_path in price_files:
-        caption = _price_caption(price_path)
-        cache_key = _price_cache_key(price_path)
-
-        cached_file_id = _price_file_id_cache.get(cache_key) if cache_key else None
-        if cached_file_id:
-            await bot.send_document(
-                chat_id=chat_id,
-                document=cached_file_id,
-                caption=caption,
-            )
-            sent = True
-            continue
-
-        try:
-            message = await bot.send_document(
-                chat_id=chat_id,
-                document=FSInputFile(price_path),
-                caption=caption,
-            )
-            if cache_key and message.document:
-                _price_file_id_cache[cache_key] = message.document.file_id
-            sent = True
-        except Exception as e:
-            print(f"Не удалось отправить прайс {price_path.name} в чат {chat_id}: {e}")
-
-    if not sent:
-        await bot.send_message(
-            chat_id=chat_id,
-            text="📄 *Прайс-листы филиалов:*\n• м. Смоленская (Трубниковский пер., 4, стр. 2)\n• м. Тульская (Автозаводская, 26/1)\n\n*(Файлы прайсов будут загружены в ближайшее время)*",
-            parse_mode="Markdown",
-        )
+        await _send_price_file(bot, chat_id, price_path)
 
 
 async def send_handoff_to_admins(

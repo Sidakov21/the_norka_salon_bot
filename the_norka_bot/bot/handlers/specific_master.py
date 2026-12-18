@@ -9,7 +9,7 @@ from bot.keyboards.client_kb import (
     get_transfer_to_admin_kb,
 )
 from bot.handlers.common import get_client_name
-from bot.services.handoff import send_handoff_to_admins
+from bot.services.handoff import send_handoff_to_admins, send_price_files
 from bot.states.forms import ClientRegistration, SpecificMasterFlow, ColoringFlow
 from bot.texts import templates
 
@@ -44,10 +44,13 @@ async def process_master_name(message: Message, state: FSMContext) -> None:
     user = message.from_user
     user_id = user.id
     client_name = await get_client_name(user_id, state)
-    bot = message.bot
 
-    # Файлы прайса отправляются только по нажатию кнопки "Прайс" в нижней панели
-    # (не при запуске услуги), поэтому автоматической отправки нет.
+    prices_notice = await templates.get_text("prices_notice", templates.PRICES_NOTICE_TEXT)
+    await message.answer(prices_notice)
+
+    prices_scroll = await templates.get_text("prices_scroll", templates.PRICES_SCROLL_TEXT)
+    await message.answer(prices_scroll)
+    await send_price_files(message.bot, message.chat.id)
 
     proc_prompt = (await templates.get_text("choose_master_proc", templates.CHOOSE_PROCEDURE_FOR_MASTER_PROMPT)).format(name=client_name)
     await message.answer(
@@ -58,6 +61,7 @@ async def process_master_name(message: Message, state: FSMContext) -> None:
 
 
 @router.callback_query(SpecificMasterFlow.waiting_for_procedure, F.data.in_(["master_proc_care", "master_proc_haircut"]))
+@router.callback_query(ColoringFlow.waiting_returning_choice, F.data.in_(["master_proc_care", "master_proc_haircut"]))
 async def process_master_care_haircut(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     user = callback.from_user
@@ -96,6 +100,7 @@ async def process_master_care_haircut(callback: CallbackQuery, state: FSMContext
 
 
 @router.callback_query(SpecificMasterFlow.waiting_for_procedure, F.data.in_(["master_proc_coloring", "master_proc_toning"]))
+@router.callback_query(ColoringFlow.waiting_returning_choice, F.data.in_(["master_proc_coloring", "master_proc_toning"]))
 async def process_master_coloring_toning(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     returning_q = await templates.get_text("returning_question", templates.RETURNING_QUESTION_TEXT)

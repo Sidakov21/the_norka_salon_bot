@@ -9,7 +9,7 @@ from bot.keyboards.client_kb import (
     get_transfer_to_admin_kb,
 )
 from bot.handlers.common import get_client_name
-from bot.services.handoff import send_handoff_to_admins
+from bot.services.handoff import send_handoff_to_admins, send_price_files
 from bot.states.forms import ClientRegistration, ColoringFlow
 from bot.texts import templates
 
@@ -26,6 +26,13 @@ async def process_coloring_start(callback: CallbackQuery, state: FSMContext) -> 
         await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
         await state.set_state(ClientRegistration.waiting_for_name)
         return
+
+    prices_notice = await templates.get_text("prices_notice", templates.PRICES_NOTICE_TEXT)
+    await callback.message.answer(prices_notice)
+
+    prices_scroll = await templates.get_text("prices_scroll", templates.PRICES_SCROLL_TEXT)
+    await callback.message.answer(prices_scroll)
+    await send_price_files(callback.bot, callback.message.chat.id)
 
     returning_q = await templates.get_text("returning_question", templates.RETURNING_QUESTION_TEXT)
     await callback.message.answer(
