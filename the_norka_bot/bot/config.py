@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     MANAGER_CHAT_ID: int | None = None
     ADMIN_USERNAME: str = "the_norka_admin"
 
-    DB_PATH: str = "data/bot.db"
+    DB_PATH: str = "/data/bot.db"
     MEDIA_DIR: str = "media"
     TIMEZONE: str = "Europe/Moscow"
     LOG_LEVEL: str = "INFO"

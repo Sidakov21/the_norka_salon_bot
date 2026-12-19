@@ -1,0 +1,10 @@
+# Keep secrets, local databases, and development artifacts out of the image.
+.git
+the_norka_bot/.env
+the_norka_bot/data/
+**/*.db
+**/*.sqlite3
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/

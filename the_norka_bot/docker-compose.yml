@@ -1,10 +1,14 @@
 services:
   bot:
-    build: .
+    build:
+      context: ..
+      dockerfile: the_norka_bot/Dockerfile
     container_name: the_norka_bot
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      DB_PATH: /data/bot.db
     volumes:
-      - ./data:/app/data
+      - ./data:/data
       - ./media:/app/media

@@ -25,4 +25,5 @@ Thumbs.db
 # --- Temporary / Office files ---
 *.docx
 *.txt
+!the_norka_bot/requirements.txt
 telegram_the_norka.md

@@ -54,7 +54,7 @@ async def main() -> None:
         logger.warning(f"Не удалось установить команды бота: {e}")
 
     logger.info("Запуск поллинга Telegram-бота «The Norka»...")
-    await bot.delete_webhook(drop_pending_updates=True)
+    await bot.delete_webhook(drop_pending_updates=False)
     try:
         await dp.start_polling(bot)
     finally:

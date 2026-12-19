@@ -101,6 +101,32 @@ async def set_custom_text(key: str, value: str) -> None:
         await conn.close()
 
 
+async def get_recent_request_for_user(
+    user_id: int,
+    branch: str,
+    within_hours: int = 12,
+) -> Optional[dict]:
+    """Возвращает последнюю заявку пользователя по данной ветке за указанное число часов."""
+    conn = await get_connection()
+    try:
+        cursor = await conn.execute(
+            """
+            SELECT id, user_id, branch, master_name, is_returning,
+                   hair_history, photos_count, created_at
+            FROM requests
+            WHERE user_id = ? AND branch = ?
+              AND created_at >= datetime('now', ?)
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (user_id, branch, f"-{within_hours} hours"),
+        )
+        row = await cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        await conn.close()
+
+
 async def get_user_full_name(user_id: int) -> Optional[str]:
     """Возвращает полное имя пользователя из БД по user_id."""
     conn = await get_connection()

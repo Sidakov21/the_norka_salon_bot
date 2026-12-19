@@ -1,0 +1,5 @@
+build:
+  dockerfile: the_norka_bot/Dockerfile
+
+run:
+  persistenceMount: /data

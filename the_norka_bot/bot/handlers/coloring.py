@@ -6,10 +6,10 @@ from bot.keyboards.client_kb import (
     get_main_menu_kb,
     get_returning_kb,
     get_photo_done_kb,
-    get_transfer_to_admin_kb,
+    get_record_application_kb,
 )
 from bot.handlers.common import get_client_name
-from bot.services.handoff import send_handoff_to_admins, send_price_files
+from bot.services.handoff import send_price_files
 from bot.states.forms import ClientRegistration, ColoringFlow
 from bot.texts import templates
 
@@ -21,9 +21,12 @@ async def process_coloring_start(callback: CallbackQuery, state: FSMContext) -> 
     await callback.answer()
     user = callback.from_user
     user_id = user.id
-    client_name = await get_client_name(user_id, state)  # берёт имя из state или БД
+    client_name = await get_client_name(user_id, state)
     if not client_name:
-        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await callback.message.answer(
+            "⚠️ Пожалуйста, введите своё имя, чтобы продолжить.",
+            reply_markup=get_main_menu_kb(),
+        )
         await state.set_state(ClientRegistration.waiting_for_name)
         return
 
@@ -53,7 +56,10 @@ async def process_new_client(callback: CallbackQuery, state: FSMContext) -> None
     user_id = user.id
     client_name = await get_client_name(user_id, state)
     if not client_name:
-        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await callback.message.answer(
+            "⚠️ Пожалуйста, введите своё имя, чтобы продолжить.",
+            reply_markup=get_main_menu_kb(),
+        )
         await state.set_state(ClientRegistration.waiting_for_name)
         return
     await state.update_data(is_returning=False, photos=[])
@@ -94,7 +100,10 @@ async def process_photos_done(callback: CallbackQuery, state: FSMContext) -> Non
     user_id = user.id
     client_name = await get_client_name(user_id, state)
     if not client_name:
-        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await callback.message.answer(
+            "⚠️ Пожалуйста, введите своё имя, чтобы продолжить.",
+            reply_markup=get_main_menu_kb(),
+        )
         await state.set_state(ClientRegistration.waiting_for_name)
         return
     history_prompt = await templates.get_text("new_client_history", templates.NEW_CLIENT_HISTORY_PROMPT)
@@ -109,40 +118,36 @@ async def process_history_received(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
     user = message.from_user
     user_id = user.id
-    client_name = await get_client_name(user_id, state)  # берём из state или БД
+    client_name = await get_client_name(user_id, state)
     if not client_name:
-        await message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await message.answer(
+            "⚠️ Пожалуйста, введите своё имя, чтобы продолжить.",
+            reply_markup=get_main_menu_kb(),
+        )
         await state.set_state(ClientRegistration.waiting_for_name)
         return
+
     photos = data.get("photos", [])
     master_name = data.get("master_name")
     selected_service = data.get("selected_service", "Окрашивание / тонирование")
     branch = f"{selected_service} (мастер: {master_name})" if master_name else selected_service
 
-    user = message.from_user
-    await send_handoff_to_admins(
-        bot=message.bot,
-        user_id=user.id,
-        username=user.username,
-        full_name=user.full_name,
+    # Сохраняем контекст заявки в состоянии — отправим только по кнопке «Записаться 🌸»
+    await state.update_data(
         client_name=client_name,
         branch=branch,
         master_name=master_name,
         is_returning=False,
         hair_history=hair_history,
-        photo_file_ids=photos,
+        photos=photos,
     )
 
-    confirm_text = await templates.get_text("admin_will_contact", templates.ADMIN_WILL_CONTACT_TEXT)
-    await message.answer(confirm_text)
-
-    transfer_text = (await templates.get_text("transfer_admin", templates.TRANSFER_TO_ADMIN_TEXT)).format(name=client_name)
+    # Показываем единый блок с кнопками
     await message.answer(
-        transfer_text,
-        reply_markup=get_transfer_to_admin_kb(),
+        f"{client_name}, всё готово! Нажмите «Записаться 🌸», чтобы отправить заявку, "
+        "или «Перейти к администратору 💬», чтобы связаться напрямую 🤍",
+        reply_markup=get_record_application_kb(),
     )
-    await state.clear()
-    await state.update_data(client_name=client_name)
 
 
 @router.callback_query(ColoringFlow.waiting_returning_choice, F.data == "client_returning_yes")
@@ -152,7 +157,10 @@ async def process_returning_client(callback: CallbackQuery, state: FSMContext) -
     user_id = user.id
     client_name = await get_client_name(user_id, state)
     if not client_name:
-        await callback.message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await callback.message.answer(
+            "⚠️ Пожалуйста, введите своё имя, чтобы продолжить.",
+            reply_markup=get_main_menu_kb(),
+        )
         await state.set_state(ClientRegistration.waiting_for_name)
         return
     await state.update_data(is_returning=True)
@@ -171,33 +179,30 @@ async def process_returning_procedures_answer(message: Message, state: FSMContex
     user_id = user.id
     client_name = await get_client_name(user_id, state)
     if not client_name:
-        await message.answer("⚠️ Пожалуйста, введите своё имя, чтобы продолжить.", reply_markup=get_main_menu_kb())
+        await message.answer(
+            "⚠️ Пожалуйста, введите своё имя, чтобы продолжить.",
+            reply_markup=get_main_menu_kb(),
+        )
         await state.set_state(ClientRegistration.waiting_for_name)
         return
+
     master_name = data.get("master_name")
     selected_service = data.get("selected_service", "Окрашивание / тонирование")
     branch = f"{selected_service} (мастер: {master_name})" if master_name else selected_service
 
-    user = message.from_user
-    await send_handoff_to_admins(
-        bot=message.bot,
-        user_id=user.id,
-        username=user.username,
-        full_name=user.full_name,
+    # Сохраняем контекст заявки в состоянии — отправим только по кнопке «Записаться 🌸»
+    await state.update_data(
         client_name=client_name,
         branch=branch,
         master_name=master_name,
         is_returning=True,
         hair_history=procedures_history,
+        photos=[],
     )
 
-    confirm_text = await templates.get_text("admin_will_contact", templates.ADMIN_WILL_CONTACT_TEXT)
-    await message.answer(confirm_text)
-
-    transfer_text = (await templates.get_text("transfer_admin", templates.TRANSFER_TO_ADMIN_TEXT)).format(name=client_name)
+    # Показываем единый блок с кнопками
     await message.answer(
-        transfer_text,
-        reply_markup=get_transfer_to_admin_kb(),
+        f"{client_name}, всё готово! Нажмите «Записаться 🌸», чтобы отправить заявку, "
+        "или «Перейти к администратору 💬», чтобы связаться напрямую 🤍",
+        reply_markup=get_record_application_kb(),
     )
-    await state.clear()
-    await state.update_data(client_name=client_name)

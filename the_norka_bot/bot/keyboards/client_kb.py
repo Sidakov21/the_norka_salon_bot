@@ -87,6 +87,16 @@ def get_photo_done_kb() -> InlineKeyboardMarkup:
     )
 
 
+def get_record_application_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Записаться 🌸", callback_data="record_application")],
+            [InlineKeyboardButton(text="Перейти к администратору 💬", url=settings.admin_url)],
+            [InlineKeyboardButton(text="◀️ В главное меню", callback_data="back_to_main")],
+        ]
+    )
+
+
 def get_transfer_to_admin_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[

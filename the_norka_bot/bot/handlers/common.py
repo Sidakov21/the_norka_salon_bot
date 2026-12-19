@@ -17,7 +17,7 @@ from bot.keyboards.client_kb import (
     get_portfolio_back_kb,
     get_transfer_to_admin_kb,
 )
-from bot.services.handoff import send_price_files
+from bot.services.handoff import send_handoff_to_admins, send_price_files
 from bot.states.forms import ClientRegistration
 from bot.texts import templates
 
@@ -175,3 +175,94 @@ async def cb_close_portfolio(callback: CallbackQuery, state: FSMContext) -> None
         "Возвращаемся к диалогу 🌸 Продолжайте с шага, на котором остановились, либо перейдите в меню.",
         reply_markup=get_main_menu_kb(user_id=callback.from_user.id if callback.from_user else None),
     )
+
+
+# --- Кнопка «Записаться 🌸» (единый обработчик для всех веток) ---
+# Заявка отправляется администратору ТОЛЬКО по явному нажатию кнопки.
+# Контекст ветки (branch, master_name, фото, история волос и т.д.)
+# сохраняется в FSM-состоянии на этапе показа кнопки.
+
+@router.callback_query(F.data == "record_application")
+async def process_record_application(callback: CallbackQuery, state: FSMContext) -> None:
+    from bot.database.queries import save_request, get_recent_request_for_user
+    from bot.keyboards.client_kb import get_record_application_kb
+
+    await callback.answer("Заявка отправляется... 🌸")
+    data = await state.get_data()
+    user = callback.from_user
+    user_id = user.id
+    client_name = data.get("client_name") or await get_client_name(user_id, state)
+
+    if not client_name:
+        await callback.message.answer(
+            "⚠️ Пожалуйста, введите своё имя, чтобы продолжить.",
+            reply_markup=get_main_menu_kb(),
+        )
+        await state.set_state(ClientRegistration.waiting_for_name)
+        return
+
+    branch = data.get("branch")
+    if not branch:
+        # Контекст заявки потерян — просим выбрать услугу заново
+        await callback.message.answer(
+            "⚠️ Не удалось определить услугу. Пожалуйста, выберите её заново в главном меню.",
+            reply_markup=get_main_menu_kb(user_id=user_id),
+        )
+        return
+
+    master_name = data.get("master_name")
+    is_returning = data.get("is_returning")
+    hair_history = data.get("hair_history")
+    photos = data.get("photos") or []
+
+    # Дедупликация: не дублируем заявку, если за последние 12 часов
+    # этот же пользователь уже отправлял заявку по той же ветке.
+    is_duplicate = await get_recent_request_for_user(
+        user_id=user_id,
+        branch=branch,
+        within_hours=12,
+    )
+    if is_duplicate:
+        await callback.message.answer(
+            "Вы уже отправляли заявку по этому направлению недавно 🌸 "
+            "Администратор свяжется с вами. Если хотите что-то уточнить — напишите администратору:",
+            reply_markup=get_transfer_to_admin_kb(),
+        )
+        return
+
+    # Сохраняем заявку в БД
+    await save_request(
+        user_id=user_id,
+        branch=branch,
+        master_name=master_name,
+        is_returning=is_returning,
+        hair_history=hair_history,
+        photos_count=len(photos),
+    )
+
+    # Отправляем заявку администратору
+    await send_handoff_to_admins(
+        bot=callback.bot,
+        user_id=user_id,
+        username=user.username,
+        full_name=user.full_name,
+        client_name=client_name,
+        branch=branch,
+        master_name=master_name,
+        is_returning=is_returning,
+        hair_history=hair_history,
+        photo_file_ids=photos,
+    )
+
+    # Подтверждаем пользователю + ссылка на администратора
+    confirm_text = await templates.get_text("admin_will_contact", templates.ADMIN_WILL_CONTACT_TEXT)
+    await callback.message.answer(confirm_text)
+
+    transfer_text = (await templates.get_text("transfer_admin", templates.TRANSFER_TO_ADMIN_TEXT)).format(name=client_name)
+    await callback.message.answer(
+        transfer_text,
+        reply_markup=get_transfer_to_admin_kb(),
+    )
+
+    await state.clear()
+    await state.update_data(client_name=client_name)
