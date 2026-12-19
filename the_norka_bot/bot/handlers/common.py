@@ -184,8 +184,7 @@ async def cb_close_portfolio(callback: CallbackQuery, state: FSMContext) -> None
 
 @router.callback_query(F.data == "record_application")
 async def process_record_application(callback: CallbackQuery, state: FSMContext) -> None:
-    from bot.database.queries import save_request, get_recent_request_for_user
-    from bot.keyboards.client_kb import get_record_application_kb
+    from bot.database.queries import get_recent_request_for_user
 
     await callback.answer("Заявка отправляется... 🌸")
     data = await state.get_data()
@@ -230,18 +229,8 @@ async def process_record_application(callback: CallbackQuery, state: FSMContext)
         )
         return
 
-    # Сохраняем заявку в БД
-    await save_request(
-        user_id=user_id,
-        branch=branch,
-        master_name=master_name,
-        is_returning=is_returning,
-        hair_history=hair_history,
-        photos_count=len(photos),
-    )
-
     # Отправляем заявку администратору
-    await send_handoff_to_admins(
+    sent = await send_handoff_to_admins(
         bot=callback.bot,
         user_id=user_id,
         username=user.username,
@@ -253,6 +242,13 @@ async def process_record_application(callback: CallbackQuery, state: FSMContext)
         hair_history=hair_history,
         photo_file_ids=photos,
     )
+    if not sent:
+        await callback.message.answer(
+            "Не удалось автоматически передать заявку администратору. "
+            "Пожалуйста, свяжитесь с ним напрямую по кнопке ниже.",
+            reply_markup=get_transfer_to_admin_kb(),
+        )
+        return
 
     # Подтверждаем пользователю + ссылка на администратора
     confirm_text = await templates.get_text("admin_will_contact", templates.ADMIN_WILL_CONTACT_TEXT)

@@ -1,3 +1,4 @@
+import logging
 from typing import Optional
 from pathlib import Path
 from aiogram import Bot
@@ -5,6 +6,8 @@ from aiogram.types import FSInputFile, InputMediaPhoto
 
 from bot.config import settings
 from bot.database.queries import save_request
+
+logger = logging.getLogger(__name__)
 
 # Кэш file_id уже загруженных прайсов: {ключ: file_id}.
 # Ключ включает путь, mtime и размер файла — если PDF на сервере
@@ -87,18 +90,8 @@ async def send_handoff_to_admins(
     is_returning: Optional[bool] = None,
     hair_history: Optional[str] = None,
     photo_file_ids: Optional[list[str]] = None,
-) -> None:
+) -> bool:
     photos = photo_file_ids or []
-    
-    # Сохраняем в БД
-    await save_request(
-        user_id=user_id,
-        branch=branch,
-        master_name=master_name,
-        is_returning=is_returning,
-        hair_history=hair_history,
-        photos_count=len(photos),
-    )
 
     user_link = f"@{username}" if username else f'<a href="tg://user?id={user_id}">{full_name or "Клиент"}</a>'
     returning_str = "Не указано"
@@ -154,15 +147,38 @@ async def send_handoff_to_admins(
         try:
             await _send_to(target_chat)
             sent = True
-        except Exception as e:
-            print(f"Не удалось отправить карточку в MANAGER_CHAT_ID={target_chat}: {e}")
+        except Exception:
+            logger.exception(
+                "Не удалось отправить карточку заявки в MANAGER_CHAT_ID=%s",
+                target_chat,
+            )
 
     if not sent:
         # Запасной вариант: отправляем админам из ADMIN_IDS
         for admin_id in settings.admin_ids_list:
             try:
                 await _send_to(admin_id)
-                print(f"Карточка заявки отправлена админу {admin_id}")
+                sent = True
                 break
-            except Exception as e2:
-                print(f"Не удалось отправить админу {admin_id}: {e2}")
+            except Exception:
+                logger.exception(
+                    "Не удалось отправить карточку заявки админу %s",
+                    admin_id,
+                )
+
+    if not sent:
+        logger.error(
+            "Заявка пользователя %s не доставлена ни одному администратору",
+            user_id,
+        )
+        return False
+
+    await save_request(
+        user_id=user_id,
+        branch=branch,
+        master_name=master_name,
+        is_returning=is_returning,
+        hair_history=hair_history,
+        photos_count=len(photos),
+    )
+    return True
