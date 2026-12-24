@@ -1,6 +1,6 @@
 # 🌸 Telegram-бот салона красоты «The Norka»
 
-Асинхронный Telegram-бот на Python, `aiogram 3.x` и SQLite (`aiosqlite`). Рекомендуемый способ размещения — **Amvera Cloud (PaaS)**. Инструкция для **VPS** также сохранена.
+Асинхронный Telegram-бот на Python, `aiogram 3.x` и SQLite (`aiosqlite`).
 
 ## Возможности
 
